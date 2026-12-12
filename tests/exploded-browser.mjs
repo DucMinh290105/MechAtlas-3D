@@ -30,14 +30,14 @@ try{
   });
   const beforeBench=await bench();assert.ok(beforeBench.visible&&beforeBench.contained);
   assert.ok(beforeBench.clearance>=0&&beforeBench.clearance<.001);
-  const shroud=()=>p.evaluate(()=>{
-   const v=window.__viewer,out=[];
-   v.parts.get('part_bearing_housing').pivot.traverse(n=>{
-    if(n.name.toLowerCase().includes('adapter_shroud')&&n.material)out.push(...[n.material].flat().map(m=>({alpha:m.opacity,transparent:m.transparent})));
-   });
-   return out;
+  const support=await p.evaluate(()=>{
+   const v=window.__viewer,found={saddle:0,shroud:0};
+   v.parts.get('part_mounting_foot').pivot.traverse(n=>{if(n.isMesh&&n.name.toLowerCase().includes('volute_saddle'))found.saddle++;});
+   v.model.traverse(n=>{if(n.isMesh&&n.name.toLowerCase().includes('adapter_shroud'))found.shroud++;});
+   return found;
   });
-  const solid=await shroud();assert.ok(solid.length>=1&&solid.every(m=>!m.transparent&&m.alpha===1));
+  assert.ok(support.saddle>0,'volute saddle installed on the mounting foot');
+  assert.equal(support.shroud,0,'previous external shroud removed');
   if(label==='split-window')await p.locator('canvas').screenshot({path:'evidence/split-assembled.png'});
   const run=p.getByRole('button',{name:'Run',exact:true}), view=p.getByRole('button',{name:'View',exact:true});
   const slider=p.getByRole('slider',{name:'Explode parts'});
@@ -45,7 +45,6 @@ try{
   await view.click();await p.getByRole('button',{name:'Show inside',exact:true}).click();
   assert.equal(await viewer.getAttribute('data-xray'),'true');
   await p.waitForFunction(()=>window.__viewer.state.ghost&&!window.__viewer.dirty);
-  assert.ok((await shroud()).every(m=>m.transparent&&m.alpha<.4));
   if(label==='split-window')await p.locator('canvas').screenshot({path:'evidence/split-inside.png'});
   await p.getByRole('button',{name:'Exploded view',exact:true}).click();
   const snapshot=()=>p.evaluate(()=>Object.fromEntries([...window.__viewer.parts].map(([id,a])=>[id,a.pivot.position.clone().sub(a.position).toArray()])));

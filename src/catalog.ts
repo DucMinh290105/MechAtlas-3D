@@ -29,10 +29,10 @@ export function validateCatalog(value: unknown): Catalog {
   if (!idPattern.test(id) || machineIds.has(id) || !name || ((status === 'active' || modelUrl) && (!assetPattern.test(modelUrl) || !modelUrl.endsWith('.glb'))) || (contractUrl && (!assetPattern.test(contractUrl) || !contractUrl.endsWith('.json'))) || (status !== 'active' && status !== 'draft')) throw new Error(`Invalid machine row: ${id || '(missing id)'}.`);
   machineIds.add(id);
   // Existing public Sheets can keep their v1 URL; only this exact stock model is migrated.
-  const stockModel = /^\/models\/centrifugal-pump-v[123]\.glb$/.test(modelUrl);
-  const stockContract = !contractUrl || /^\/models\/pump-contract(?:-v[23])?\.json$/.test(contractUrl);
+  const stockModel = /^\/models\/centrifugal-pump-v[1-4]\.glb$/.test(modelUrl);
+  const stockContract = !contractUrl || /^\/models\/pump-contract(?:-v[2-4])?\.json$/.test(contractUrl);
   if(id==='centrifugal_pump' && stockModel && stockContract)
-   return {id,name,modelUrl:'/models/centrifugal-pump-v3.glb',status,contractUrl:'/models/pump-contract-v3.json'} as Machine;
+   return {id,name,modelUrl:'/models/centrifugal-pump-v4.glb',status,contractUrl:'/models/pump-contract-v4.json'} as Machine;
   return {id, name, modelUrl, status, contractUrl: contractUrl || undefined} as Machine;
  });
  const parts = root.parts.map(entry => {

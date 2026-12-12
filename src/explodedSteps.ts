@@ -27,5 +27,5 @@ export function currentExplodedPhase(amount:number) {
  return explodedPhases[Math.min(explodedPhases.length-1,Math.max(0,Math.ceil(amount/UNITS_PER_PHASE)-1))];
 }
 export function supportsGuidedExploded(modelUrl:string,partIds:readonly string[]) {
- return /^\/models\/centrifugal-pump-v[23]\.glb$/.test(modelUrl)&&explodableIds.every(id=>partIds.includes(id));
+ return /^\/models\/centrifugal-pump-v[2-4]\.glb$/.test(modelUrl)&&explodableIds.every(id=>partIds.includes(id));
 }

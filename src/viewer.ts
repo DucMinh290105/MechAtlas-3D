@@ -176,7 +176,7 @@ export class ModelViewer {
    this.parts.set(part.id,{def:part,pivot,position:pivot.position.clone(),quaternion:pivot.quaternion.clone(),materials:[]});
   }
   this.isLibraryPump = this.parts.has('part_impeller') && this.parts.has('part_shaft') && this.parts.has(CASING);
-  const wetV2 = this.isLibraryPump && /^\/models\/centrifugal-pump-v[23]\.glb$/.test(url);
+  const wetV2 = this.isLibraryPump && /^\/models\/centrifugal-pump-v[2-4]\.glb$/.test(url);
   if(this.isLibraryPump) {
    // The v1 export sweeps its blades forward relative to this CCW volute.
    // Reflect the impeller about its local XZ plane so the blades trail the rotor.
@@ -194,24 +194,20 @@ export class ModelViewer {
    if (!id) return;
    if (!sharedClones.has(id)) sharedClones.set(id,new Map());
    const cache = sharedClones.get(id)!;
-   const adapter=node.name.toLowerCase().includes('adapter_shroud');
    const clone = (base:THREE.Material)=>{
-    const found = !adapter ? cache.get(base) : undefined;
+    const found = cache.get(base);
     if(found) return found;
     original.add(base);
     const material = base.clone();
     if (material instanceof THREE.MeshStandardMaterial)
      material.userData.mechOriginal = {emissive:material.emissive.clone(),intensity:material.emissiveIntensity,opacity:material.opacity,transparent:material.transparent,depthWrite:material.depthWrite,side:material.side};
-    if(adapter) {
-     material.userData.adapterShroud=true;
-     this.parts.get(id)?.materials.push(material);
-    }else cache.set(base,material);
+    cache.set(base,material);
     return material;
    };
    node.material = Array.isArray(node.material) ? node.material.map(clone) : clone(node.material);
   });
   for(const [id,part] of this.parts) {
-   part.materials.push(...(sharedClones.get(id)?.values() ?? []));
+   part.materials = [...(sharedClones.get(id)?.values() ?? [])];
    if (part.def.parentId && part.pivot.parent !== this.parts.get(part.def.parentId)?.pivot)
     part.visiblyAttachedTo = part.def.parentId;
   }
@@ -279,7 +275,7 @@ export class ModelViewer {
 
  private syncMaterialState() {
   for (const [id,part] of this.parts)
-   for (const material of part.materials) selectedMaterial(material,id===this.state.selected,this.state.ghost && this.state.explodedAmount==null && (ghostIds.has(id)||material.userData.adapterShroud===true));
+   for (const material of part.materials) selectedMaterial(material,id===this.state.selected,this.state.ghost && this.state.explodedAmount==null && ghostIds.has(id));
  }
 
  private partFromObject(node:THREE.Object3D) {
@@ -315,7 +311,7 @@ export class ModelViewer {
    for (const hit of this.raycaster.intersectObject(this.model,true)) {
     const id=this.partFromObject(hit.object);
     if(!id)continue;
-    if(this.state.ghost && !guided && (ghostIds.has(id)||hit.object.name.toLowerCase().includes('adapter_shroud'))){ghostHit ??= id;continue}
+    if(this.state.ghost && !guided && ghostIds.has(id)){ghostHit ??= id;continue}
     this.events.onSelect(id);return;
    }
   }
