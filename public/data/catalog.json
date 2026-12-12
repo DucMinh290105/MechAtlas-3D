@@ -1,0 +1,200 @@
+{
+  "machines": [
+    {
+      "id": "centrifugal_pump",
+      "name": "Centrifugal Pump",
+      "modelUrl": "/models/centrifugal-pump-v2.glb",
+      "status": "active",
+      "contractUrl": "/models/pump-contract-v2.json"
+    },
+    {
+      "id": "gate_valve",
+      "name": "Gate Valve",
+      "modelUrl": "",
+      "status": "draft",
+      "contractUrl": ""
+    }
+  ],
+  "parts": [
+    {
+      "machineId": "centrifugal_pump",
+      "id": "part_volute_casing",
+      "name": "Volute Casing",
+      "description": "The spiral housing collects fluid leaving the impeller and guides it toward the discharge outlet.",
+      "group": "Flow path",
+      "detachable": true,
+      "assemblyOrder": 4,
+      "explode": [
+        0,
+        0,
+        0.37
+      ],
+      "rotates": false
+    },
+    {
+      "machineId": "centrifugal_pump",
+      "id": "part_suction_inlet",
+      "name": "Suction Inlet",
+      "description": "The axial opening guides incoming fluid toward the center of the impeller.",
+      "group": "Flow path",
+      "detachable": false,
+      "parentId": "part_casing_cover",
+      "explode": [
+        0,
+        0,
+        0
+      ],
+      "rotates": false
+    },
+    {
+      "machineId": "centrifugal_pump",
+      "id": "part_discharge_outlet",
+      "name": "Discharge Outlet",
+      "description": "The outlet directs pressurized fluid from the casing into the discharge pipe.",
+      "group": "Flow path",
+      "detachable": false,
+      "parentId": "part_volute_casing",
+      "explode": [
+        0,
+        0,
+        0
+      ],
+      "rotates": false
+    },
+    {
+      "machineId": "centrifugal_pump",
+      "id": "part_impeller",
+      "name": "Impeller",
+      "description": "The rotating wheel transfers energy to the fluid and drives it outward.",
+      "group": "Rotating assembly",
+      "detachable": true,
+      "assemblyOrder": 3,
+      "explode": [
+        0.16,
+        0.16,
+        0.22
+      ],
+      "rotates": true
+    },
+    {
+      "machineId": "centrifugal_pump",
+      "id": "part_shaft",
+      "name": "Shaft",
+      "description": "The shaft transmits rotation from the drive coupling to the impeller.",
+      "group": "Rotating assembly",
+      "detachable": true,
+      "assemblyOrder": 1,
+      "explode": [
+        0,
+        0,
+        -0.19
+      ],
+      "rotates": true
+    },
+    {
+      "machineId": "centrifugal_pump",
+      "id": "part_mechanical_seal",
+      "name": "Mechanical Seal",
+      "description": "The seal limits leakage where the rotating shaft passes through the pump casing.",
+      "group": "Sealing",
+      "detachable": true,
+      "assemblyOrder": 2,
+      "explode": [
+        -0.24,
+        0.06,
+        0.1
+      ],
+      "rotates": false
+    },
+    {
+      "machineId": "centrifugal_pump",
+      "id": "part_casing_cover",
+      "name": "Casing Cover",
+      "description": "The removable front cover closes the hydraulic chamber and supports the suction inlet.",
+      "group": "Housing",
+      "detachable": true,
+      "assemblyOrder": 5,
+      "explode": [
+        -0.36,
+        -0.06,
+        0.08
+      ],
+      "rotates": false
+    },
+    {
+      "machineId": "centrifugal_pump",
+      "id": "part_wear_ring",
+      "name": "Wear Ring",
+      "description": "The replaceable ring maintains a small clearance near the impeller inlet to limit internal recirculation.",
+      "group": "Sealing",
+      "detachable": true,
+      "assemblyOrder": 6,
+      "explode": [
+        0.32,
+        0.05,
+        0.46
+      ],
+      "rotates": false
+    },
+    {
+      "machineId": "centrifugal_pump",
+      "id": "part_bearing",
+      "name": "Bearing",
+      "description": "The bearing supports the shaft and helps maintain alignment as it rotates.",
+      "group": "Drive support",
+      "detachable": true,
+      "assemblyOrder": 7,
+      "explode": [
+        0.25,
+        0.2,
+        -0.29
+      ],
+      "rotates": false
+    },
+    {
+      "machineId": "centrifugal_pump",
+      "id": "part_bearing_housing",
+      "name": "Bearing Housing",
+      "description": "The housing locates and protects the bearings that support the shaft.",
+      "group": "Drive support",
+      "detachable": true,
+      "assemblyOrder": 8,
+      "explode": [
+        -0.17,
+        0,
+        -0.39
+      ],
+      "rotates": false
+    },
+    {
+      "machineId": "centrifugal_pump",
+      "id": "part_shaft_coupling",
+      "name": "Shaft Coupling",
+      "description": "The coupling transmits torque from the motor to the pump shaft.",
+      "group": "Rotating assembly",
+      "detachable": true,
+      "assemblyOrder": 9,
+      "explode": [
+        0,
+        0,
+        -0.53
+      ],
+      "rotates": true
+    },
+    {
+      "machineId": "centrifugal_pump",
+      "id": "part_mounting_foot",
+      "name": "Mounting Foot",
+      "description": "The foot supports and secures the assembly to its mounting surface.",
+      "group": "Housing",
+      "detachable": false,
+      "parentId": "part_bearing_housing",
+      "explode": [
+        0,
+        0,
+        0
+      ],
+      "rotates": false
+    }
+  ]
+}

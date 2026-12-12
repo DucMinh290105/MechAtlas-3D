@@ -1,0 +1,13 @@
+machine_id,id,name,description,group,detachable,parent_id,assembly_order,explode_x,explode_y,explode_z,rotates
+centrifugal_pump,part_volute_casing,Volute Casing,The spiral housing collects fluid leaving the impeller and guides it toward the discharge outlet.,Flow path,true,,4,0,0,0.37,false
+centrifugal_pump,part_suction_inlet,Suction Inlet,The axial opening guides incoming fluid toward the center of the impeller.,Flow path,false,part_casing_cover,,0,0,0,false
+centrifugal_pump,part_discharge_outlet,Discharge Outlet,The outlet directs pressurized fluid from the casing into the discharge pipe.,Flow path,false,part_volute_casing,,0,0,0,false
+centrifugal_pump,part_impeller,Impeller,The rotating wheel transfers energy to the fluid and drives it outward.,Rotating assembly,true,,3,0.16,0.16,0.22,true
+centrifugal_pump,part_shaft,Shaft,The shaft transmits rotation from the drive coupling to the impeller.,Rotating assembly,true,,1,0,0,-0.19,true
+centrifugal_pump,part_mechanical_seal,Mechanical Seal,The seal limits leakage where the rotating shaft passes through the pump casing.,Sealing,true,,2,-0.24,0.06,0.1,false
+centrifugal_pump,part_casing_cover,Casing Cover,The removable front cover closes the hydraulic chamber and supports the suction inlet.,Housing,true,,5,-0.36,-0.06,0.08,false
+centrifugal_pump,part_wear_ring,Wear Ring,The replaceable ring maintains a small clearance near the impeller inlet to limit internal recirculation.,Sealing,true,,6,0.32,0.05,0.46,false
+centrifugal_pump,part_bearing,Bearing,The bearing supports the shaft and helps maintain alignment as it rotates.,Drive support,true,,7,0.25,0.2,-0.29,false
+centrifugal_pump,part_bearing_housing,Bearing Housing,The housing locates and protects the bearings that support the shaft.,Drive support,true,,8,-0.17,0,-0.39,false
+centrifugal_pump,part_shaft_coupling,Shaft Coupling,The coupling transmits torque from the motor to the pump shaft.,Rotating assembly,true,,9,0,0,-0.53,true
+centrifugal_pump,part_mounting_foot,Mounting Foot,The foot supports and secures the assembly to its mounting surface.,Housing,false,part_bearing_housing,,0,0,0,false
