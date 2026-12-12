@@ -178,3 +178,11 @@ select:hover{border-color:#63522b}
 .guide-slider .guide-exit{justify-self:start;padding-inline:0}
 
 .exploded-guide .scrub-hint{color:var(--amber-light);font-size:.75rem}
+
+/* Keep the stage and slider anchored as longer step text loads during a drag. */
+.app[data-guided=true]{overflow-anchor:none}
+@media(min-width:681px){
+ .app[data-guided=true] .lab .model{align-self:start}
+ .app[data-guided=true] .viewer{height:clamp(340px,calc(100dvh - 170px),720px)}
+}
+.app[data-guided=true] .guide-slider input{touch-action:none}

@@ -100,6 +100,18 @@ function App(){
  const movingName=phase?.kind==='part' ? parts.find(p=>p.id===phase.id)?.name : step?.title;
  const scrubHint=sliderValue===0 ? 'Pull a group away, then spread its parts.' : sliderValue===EXPLODED_SLIDER_MAX ? 'All 12 parts visible. The volute casing stays in the centre.' : phase?.kind==='part' ? `Separate: ${movingName}` : `Pull out: ${movingName}`;
  const sliderRef=useRef<HTMLInputElement>(null);
+ const pendingScrub=useRef<number|null>(null);
+ const scrubFrame=useRef<number|null>(null);
+ const queueScrub=(amount:number)=>{
+  pendingScrub.current=amount;
+  if(scrubFrame.current!==null)return;
+  scrubFrame.current=requestAnimationFrame(()=>{
+   scrubFrame.current=null;
+   const value=pendingScrub.current;pendingScrub.current=null;
+   if(value!==null)setState(old=>old.explodedAmount==null||old.explodedAmount===value?old:{...old,explodedAmount:value});
+  });
+ };
+ useEffect(()=>()=>{if(scrubFrame.current!==null)cancelAnimationFrame(scrubFrame.current);},[]);
  useEffect(()=>{if(guiding)sliderRef.current?.focus({preventScroll:true});},[guiding]);
  const supportsGuided=!!machine && supportsGuidedExploded(machine.modelUrl,parts.map(p=>p.id));
  const part=parts.find(p=>p.id===state.selected);
@@ -180,17 +192,17 @@ function App(){
     <div className="index-label"><span><Icon name="parts"/> COMPONENTS</span><span>{String(parts.length).padStart(2,'0')}</span></div>
     {step&&<section className="exploded-guide" aria-label="Exploded view steps">
      <div className="guide-kicker"><Icon name="explode"/><span>EXPLODED VIEW</span><span className="step-count">{phase!.groupIndex+1} / {explodedSteps.length}</span></div>
-     <h2 aria-live="polite">{step.title}</h2>
-     <p>{step.description}</p><p className="scrub-hint">{scrubHint}</p>
-     <div className="guide-parts">{step.ids.map(id=><button key={id} className="bare" aria-pressed={state.selected===id} onClick={()=>pick(id)}>{parts.find(p=>p.id===id)?.name??id}</button>)}</div>
      <div className="guide-controls guide-slider">
       <label htmlFor="explode-progress">Explode parts</label>
-      <input ref={sliderRef} id="explode-progress" type="range" min={0} max={EXPLODED_SLIDER_MAX} step={1} value={sliderValue!}
+      <input ref={sliderRef} id="explode-progress" type="range" min={0} max={EXPLODED_SLIDER_MAX} step={1} defaultValue={0}
        aria-valuetext={sliderValue===0 || sliderValue===EXPLODED_SLIDER_MAX ? scrubHint : `${scrubHint}, ${((sliderValue!-1)%UNITS_PER_PHASE)+1}%`}
-       onChange={e=>{const amount=e.currentTarget.valueAsNumber;setState(old=>({...old,explodedAmount:amount}));}}/>
+       onChange={e=>queueScrub(e.currentTarget.valueAsNumber)}/>
       <div className="slider-labels"><span>Assembled</span><span>All parts</span></div>
       <button className="bare guide-exit" onClick={leaveExploded}>Reassemble</button>
      </div>
+     <h2 aria-live="polite">{step.title}</h2>
+     <p>{step.description}</p><p className="scrub-hint">{scrubHint}</p>
+     <div className="guide-parts">{step.ids.map(id=><button key={id} className="bare" aria-pressed={state.selected===id} onClick={()=>pick(id)}>{parts.find(p=>p.id===id)?.name??id}</button>)}</div>
     </section>}
     {(!step || part) && <div className="part-text" aria-live="polite" aria-atomic="true">
      {part&&<div className="part-group">{part.group}</div>}<h2>{part?.name??'Explore the pump'}</h2>

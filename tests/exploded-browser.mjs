@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 const host='http://127.0.0.1:4217/';
 const dev=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','4217','--strictPort'],{stdio:'ignore'});
-const views=[['desktop',1360,850,false,'no-preference'],['mobile',390,844,true,'reduce']];
+const views=[['desktop',1360,850,false,'no-preference'],['split-window',920,810,false,'no-preference'],['mobile',390,844,true,'reduce']];
 let browser;
 try{
  for(let i=0;i<60;i++){try{if((await fetch(host)).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
@@ -22,11 +22,31 @@ try{
   });
   await p.goto(host);
   const viewer=p.locator('[data-viewer=ready]');await viewer.waitFor();
+  const bench=()=>p.evaluate(()=>{
+   const v=window.__viewer,T=window.__three;const foot=v.parts.get('part_mounting_foot').pivot;
+   const board=v.stand.getObjectByName('Bench surface');
+   const a=new T.Box3().setFromObject(foot),b=new T.Box3().setFromObject(board);
+   return {visible:v.stand.visible,clearance:a.min.y-b.max.y,contained:a.min.x>b.min.x&&a.max.x<b.max.x&&a.min.z>b.min.z&&a.max.z<b.max.z};
+  });
+  const beforeBench=await bench();assert.ok(beforeBench.visible&&beforeBench.contained);
+  assert.ok(beforeBench.clearance>=0&&beforeBench.clearance<.001);
+  const shroud=()=>p.evaluate(()=>{
+   const v=window.__viewer,out=[];
+   v.parts.get('part_bearing_housing').pivot.traverse(n=>{
+    if(n.name.toLowerCase().includes('adapter_shroud')&&n.material)out.push(...[n.material].flat().map(m=>({alpha:m.opacity,transparent:m.transparent})));
+   });
+   return out;
+  });
+  const solid=await shroud();assert.ok(solid.length>=1&&solid.every(m=>!m.transparent&&m.alpha===1));
+  if(label==='split-window')await p.locator('canvas').screenshot({path:'evidence/split-assembled.png'});
   const run=p.getByRole('button',{name:'Run',exact:true}), view=p.getByRole('button',{name:'View',exact:true});
   const slider=p.getByRole('slider',{name:'Explode parts'});
   await run.click(); await p.waitForFunction(()=>window.__viewer.flowTime>.05);
   await view.click();await p.getByRole('button',{name:'Show inside',exact:true}).click();
   assert.equal(await viewer.getAttribute('data-xray'),'true');
+  await p.waitForFunction(()=>window.__viewer.state.ghost&&!window.__viewer.dirty);
+  assert.ok((await shroud()).every(m=>m.transparent&&m.alpha<.4));
+  if(label==='split-window')await p.locator('canvas').screenshot({path:'evidence/split-inside.png'});
   await p.getByRole('button',{name:'Exploded view',exact:true}).click();
   const snapshot=()=>p.evaluate(()=>Object.fromEntries([...window.__viewer.parts].map(([id,a])=>[id,a.pivot.position.clone().sub(a.position).toArray()])));
   const set=async amount=>{
@@ -36,6 +56,7 @@ try{
   const count=state=>Object.values(state).filter(v=>Math.hypot(...v)>.000001).length;
   await p.waitForFunction(()=>window.__viewer.state.explodedAmount===0&&!window.__viewer.dirty);
   assert.equal(count(await snapshot()),0);
+  assert.equal((await bench()).visible,false);
   assert.equal(await viewer.getAttribute('data-flow'),'false');
   assert.equal(await viewer.getAttribute('data-xray'),'false');
   assert.equal(await run.isDisabled(),true);
@@ -56,9 +77,19 @@ try{
   await set(250);const splitting=await snapshot();
   assert.deepEqual(splitting.part_impeller,wetGroup.part_impeller,'impeller is the wet-end anchor');
   assert.notDeepEqual(splitting.part_wear_ring,wetGroup.part_wear_ring);
+  const layout=()=>p.evaluate(()=>{
+   const v=window.__viewer;
+   const wr=document.querySelector('.viewer').getBoundingClientRect(),sr=document.querySelector('#explode-progress').getBoundingClientRect();
+   return {canvas:[wr.width,wr.height,wr.top+scrollY],slider:sr.top+scrollY,angle:v.explodedView.camera.quaternion.toArray()};
+  });
+  const baseline=await layout();
   for(const [amount,n] of [[100,2],[400,5],[600,7],[900,10],[1000,11]]){
    await set(amount);const pos=await snapshot();
    assert.equal(count(pos),n);assert.deepEqual(pos.part_volute_casing,[0,0,0]);
+   const stable=await layout();
+   assert.ok(stable.canvas.every((x,i)=>Math.abs(x-baseline.canvas[i])<1),JSON.stringify([baseline,stable]));
+   assert.ok(Math.abs(stable.slider-baseline.slider)<1);
+   assert.deepEqual(stable.angle,baseline.angle);
    for(const [id,[x,y,z]] of Object.entries(pos)){
     assert.ok(Math.abs(x)<1e-8,id);
     if(id==='part_discharge_outlet'||id==='part_mounting_foot')assert.ok(Math.abs(z)<1e-8,id);
@@ -143,7 +174,7 @@ try{
   assert.equal(count(await snapshot()),0);
   await p.getByRole('button',{name:'Reassemble',exact:true}).click();
   await p.waitForFunction(()=>window.__viewer.state.explodedAmount==null&&!window.__viewer.dirty);
-  assert.equal(count(await snapshot()),0);assert.equal(await viewer.getAttribute('data-xray'),'true');
+  assert.equal(count(await snapshot()),0);assert.equal((await bench()).visible,true);assert.equal(await viewer.getAttribute('data-xray'),'true');
   const angle=await p.evaluate(()=>window.__viewer.rotationAngle);
   await run.click();await p.waitForFunction(a=>window.__viewer.rotationAngle!==a,angle);
   assert.equal(await viewer.getAttribute('data-flow'),'true');

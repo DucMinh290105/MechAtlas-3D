@@ -5,6 +5,7 @@ import type { ModelContract, Part } from './catalog';
 
 import { buildFlow } from './flow';
 import { ROTOR_RATE } from './wetPath';
+import { makePumpStand } from './pumpStand';
 import { ExplodedView, type ExplodedOffset } from './explodedView';
 import { phaseProgress, supportsGuidedExploded } from './explodedSteps';
 
@@ -72,6 +73,9 @@ export class ModelViewer {
  private explodedView?:ExplodedView;
  private explodedOrbit?:OrbitControls;
  private explodeTargets=new Map<string,ExplodedOffset>();
+ private stand?:THREE.Group;
+ private resizedWidth=0;
+ private resizedHeight=0;
  private flow?: ReturnType<typeof buildFlow>;
  private rotationAxis = new THREE.Vector3(0,0,1);
  private rotationAngle = 0;
@@ -137,11 +141,14 @@ export class ModelViewer {
  private invalidate = () => {this.dirty = true};
  private resize = () => {
   const bounds = this.surface.getBoundingClientRect();
-  if (!bounds.width || !bounds.height) return;
-  this.camera.aspect = bounds.width / bounds.height;
+  const width=Math.round(bounds.width), height=Math.round(bounds.height);
+  if (!width || !height || (width===this.resizedWidth&&height===this.resizedHeight)) return;
+  this.resizedWidth=width;this.resizedHeight=height;
+  this.camera.aspect = width/height;
   this.camera.updateProjectionMatrix();
-  this.renderer.setSize(bounds.width,bounds.height,false);
-  if(this.state.explodedAmount!=null)this.reflowExploded();
+  this.renderer.setSize(width,height,false);
+  // Keep the current orbit and the part targets through viewport changes.
+  this.explodedView?.fitAspect(this.camera.aspect);
   this.invalidate();
  };
 
@@ -150,7 +157,7 @@ export class ModelViewer {
   const target = new THREE.Vector3(...this.contract.cameraTarget);
   const position = new THREE.Vector3(...this.contract.cameraPosition);
   if(this.camera.aspect > 1.1){target.y+=.035; position.y+=.035;}
-  position.sub(target).multiplyScalar(Math.max(.97, 1.04 / Math.max(.6,this.camera.aspect))).add(target);
+  position.sub(target).multiplyScalar(Math.max(this.stand ? 1.05 : .97, 1.04 / Math.max(.6,this.camera.aspect))).add(target);
   this.camera.position.copy(position);
   this.orbit.target.copy(target);
   this.orbit.update();
@@ -169,7 +176,7 @@ export class ModelViewer {
    this.parts.set(part.id,{def:part,pivot,position:pivot.position.clone(),quaternion:pivot.quaternion.clone(),materials:[]});
   }
   this.isLibraryPump = this.parts.has('part_impeller') && this.parts.has('part_shaft') && this.parts.has(CASING);
-  const wetV2 = this.isLibraryPump && url === '/models/centrifugal-pump-v2.glb';
+  const wetV2 = this.isLibraryPump && /^\/models\/centrifugal-pump-v[23]\.glb$/.test(url);
   if(this.isLibraryPump) {
    // The v1 export sweeps its blades forward relative to this CCW volute.
    // Reflect the impeller about its local XZ plane so the blades trail the rotor.
@@ -187,20 +194,24 @@ export class ModelViewer {
    if (!id) return;
    if (!sharedClones.has(id)) sharedClones.set(id,new Map());
    const cache = sharedClones.get(id)!;
+   const adapter=node.name.toLowerCase().includes('adapter_shroud');
    const clone = (base:THREE.Material)=>{
-    const found = cache.get(base);
+    const found = !adapter ? cache.get(base) : undefined;
     if(found) return found;
     original.add(base);
     const material = base.clone();
     if (material instanceof THREE.MeshStandardMaterial)
      material.userData.mechOriginal = {emissive:material.emissive.clone(),intensity:material.emissiveIntensity,opacity:material.opacity,transparent:material.transparent,depthWrite:material.depthWrite,side:material.side};
-    cache.set(base,material);
+    if(adapter) {
+     material.userData.adapterShroud=true;
+     this.parts.get(id)?.materials.push(material);
+    }else cache.set(base,material);
     return material;
    };
    node.material = Array.isArray(node.material) ? node.material.map(clone) : clone(node.material);
   });
   for(const [id,part] of this.parts) {
-   part.materials = [...(sharedClones.get(id)?.values() ?? [])];
+   part.materials.push(...(sharedClones.get(id)?.values() ?? []));
    if (part.def.parentId && part.pivot.parent !== this.parts.get(part.def.parentId)?.pivot)
     part.visiblyAttachedTo = part.def.parentId;
   }
@@ -211,6 +222,8 @@ export class ModelViewer {
   this.rotationAxis.set(...contract.rotationAxis).normalize();
   this.model = root;
   this.scene.add(root);
+  const foot=this.parts.get('part_mounting_foot')?.pivot;
+  if(wetV2&&foot){this.stand=makePumpStand(foot);if(this.stand)this.scene.add(this.stand);}
   if(supportsGuidedExploded(url,[...this.parts.keys()])){
    this.explodedView=new ExplodedView(new Map([...this.parts].map(([id,part])=>[id,part.pivot])));
    const controls=new OrbitControls(this.explodedView.camera,this.renderer.domElement);
@@ -266,7 +279,7 @@ export class ModelViewer {
 
  private syncMaterialState() {
   for (const [id,part] of this.parts)
-   for (const material of part.materials) selectedMaterial(material,id===this.state.selected,this.state.ghost && this.state.explodedAmount==null && ghostIds.has(id));
+   for (const material of part.materials) selectedMaterial(material,id===this.state.selected,this.state.ghost && this.state.explodedAmount==null && (ghostIds.has(id)||material.userData.adapterShroud===true));
  }
 
  private partFromObject(node:THREE.Object3D) {
@@ -302,7 +315,7 @@ export class ModelViewer {
    for (const hit of this.raycaster.intersectObject(this.model,true)) {
     const id=this.partFromObject(hit.object);
     if(!id)continue;
-    if(this.state.ghost && !guided && ghostIds.has(id)){ghostHit ??= id;continue}
+    if(this.state.ghost && !guided && (ghostIds.has(id)||hit.object.name.toLowerCase().includes('adapter_shroud'))){ghostHit ??= id;continue}
     this.events.onSelect(id);return;
    }
   }
@@ -349,6 +362,7 @@ export class ModelViewer {
    part.pivot.quaternion.copy(part.quaternion);
    if(this.isLibraryPump ? PUMP_ROTOR_IDS.has(part.def.id) : part.def.rotates) part.pivot.rotateOnAxis(this.rotationAxis,this.rotationAngle);
   }
+  if(this.stand)this.stand.visible=isAssembled(state);
   if(this.flow){
    this.flow.visuals.visible = pumping;
    if(this.flow.visuals.visible) this.flow.update(this.flowTime,this.rotationAngle,state.ghost);

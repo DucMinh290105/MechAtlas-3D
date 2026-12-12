@@ -3,9 +3,9 @@
     {
       "id": "centrifugal_pump",
       "name": "Centrifugal Pump",
-      "modelUrl": "/models/centrifugal-pump-v2.glb",
+      "modelUrl": "/models/centrifugal-pump-v3.glb",
       "status": "active",
-      "contractUrl": "/models/pump-contract-v2.json"
+      "contractUrl": "/models/pump-contract-v3.json"
     },
     {
       "id": "gate_valve",

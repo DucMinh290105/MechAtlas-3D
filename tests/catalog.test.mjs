@@ -5,7 +5,7 @@ import {readCsv, validateCatalog, parseContract, loadCatalog} from '../src/catal
 
 const json=async name=>JSON.parse(await readFile(new URL(name,import.meta.url),'utf8'));
 const manifest=await json('../public/data/catalog.json');
-const model=await json('../public/models/pump-contract-v2.json');
+const model=await json('../public/models/pump-contract-v3.json');
 
 test('valid manifest: only active records selectable, 12 educational IDs match the GLB and contract',async()=>{
  const catalog=validateCatalog(manifest);
@@ -82,19 +82,19 @@ test('shows bundled data provisionally while the two Google tabs load',async()=>
   assert.equal(c.parts.length,12);
  }finally{globalThis.fetch=original}
 });
-test('stale public pump URLs resolve to the matched v2 pair without changing vocabulary',()=>{
+test('stale public pump URLs resolve to the matched v3 pair without changing vocabulary',()=>{
  const old=structuredClone(manifest), row=old.machines[0];
  const names=old.parts.map(p=>p.name);
  row.modelUrl='/models/centrifugal-pump-v1.glb';
  row.contractUrl='/models/pump-contract.json';
  const catalog=validateCatalog(old);
- assert.equal(catalog.machines[0].modelUrl,'/models/centrifugal-pump-v2.glb');
- assert.equal(catalog.machines[0].contractUrl,'/models/pump-contract-v2.json');
+ assert.equal(catalog.machines[0].modelUrl,'/models/centrifugal-pump-v3.glb');
+ assert.equal(catalog.machines[0].contractUrl,'/models/pump-contract-v3.json');
  assert.deepEqual(catalog.parts.map(p=>p.name),names);
- row.modelUrl='/models/centrifugal-pump-v2.glb';
- assert.equal(validateCatalog(old).machines[0].contractUrl,'/models/pump-contract-v2.json');
+ row.modelUrl='/models/centrifugal-pump-v2.glb';row.contractUrl='/models/pump-contract-v2.json';
+ assert.equal(validateCatalog(old).machines[0].contractUrl,'/models/pump-contract-v3.json');
  delete row.contractUrl;
- assert.equal(validateCatalog(old).machines[0].contractUrl,'/models/pump-contract-v2.json');
+ assert.equal(validateCatalog(old).machines[0].contractUrl,'/models/pump-contract-v3.json');
  row.modelUrl='/models/custom-pump.glb';
  assert.equal(validateCatalog(old).machines[0].modelUrl,row.modelUrl);
 });

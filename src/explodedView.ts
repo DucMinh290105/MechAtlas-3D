@@ -24,6 +24,8 @@ export class ExplodedView {
  private readonly right=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),this.front).normalize();
  private readonly up=new THREE.Vector3().crossVectors(this.front,this.right).normalize();
  private readonly bounds=new Map<string,Rect>();
+ private fittedWidth=1;
+ private fittedHeight=1;
  constructor(private readonly parts:Map<string,THREE.Object3D>) {
   const point=new THREE.Vector3();
   for(const [id,pivot] of parts) {
@@ -56,6 +58,13 @@ export class ExplodedView {
    offset.copy(parent.worldToLocal(offset.add(origin)).sub(parent.worldToLocal(origin)));
   }
   return offset;
+ }
+ fitAspect(aspect:number) {
+  if(!Number.isFinite(aspect) || aspect<=0)return;
+  const scale=Math.max(this.fittedHeight,this.fittedWidth/aspect);
+  this.camera.left=-scale*aspect/2;this.camera.right=scale*aspect/2;
+  this.camera.top=scale/2;this.camera.bottom=-scale/2;
+  this.camera.updateProjectionMatrix();
  }
  layout(aspect:number) {
   const targets=new Map<string,ExplodedOffset>();
@@ -110,11 +119,9 @@ export class ExplodedView {
   const extent=union(extents);
   const w=2*Math.max(extent.r-globalCenter.x,globalCenter.x-extent.l)+.072;
   const h=2*Math.max(extent.t-globalCenter.y,globalCenter.y-extent.b)+.072;
-  const scale=Math.max(h,w/aspect);
+  this.fittedWidth=w;this.fittedHeight=h;
   this.target.copy(this.right).multiplyScalar(globalCenter.x).addScaledVector(this.up,globalCenter.y);
-  this.camera.left=-scale*aspect/2;this.camera.right=scale*aspect/2;
-  this.camera.top=scale/2;this.camera.bottom=-scale/2;
-  this.resetAngle();
+  this.fitAspect(aspect);this.resetAngle();
   return targets;
  }
 }

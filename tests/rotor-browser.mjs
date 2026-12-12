@@ -18,8 +18,8 @@ try {
    await route.fulfill({response,body:(await response.text())+'\nconst oldSet=ModelViewer.prototype.setState; ModelViewer.prototype.setState=function(...args){window.__observedPump=this; return oldSet.apply(this,args);};'});
   });
   await page.goto(url);await page.locator('[data-viewer="ready"]').waitFor();await page.waitForTimeout(150);
-  assert.ok(files.includes('/models/centrifugal-pump-v2.glb'));
-  assert.ok(files.includes('/models/pump-contract-v2.json'));
+  assert.ok(files.includes('/models/centrifugal-pump-v3.glb'));
+  assert.ok(files.includes('/models/pump-contract-v3.json'));
   assert.ok(!files.includes('/models/centrifugal-pump-v1.glb'));
   const snapshot=()=>page.evaluate(()=>{
    const v=window.__observedPump;
