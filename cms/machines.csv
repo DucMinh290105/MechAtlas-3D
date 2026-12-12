@@ -1,3 +1,3 @@
 id,name,model_url,status,contract_url
-centrifugal_pump,Centrifugal Pump,/models/centrifugal-pump-v4.glb,active,/models/pump-contract-v4.json
+centrifugal_pump,Centrifugal Pump,/models/centrifugal-pump-v5.glb,active,/models/pump-contract-v5.json
 gate_valve,Gate Valve,,draft,

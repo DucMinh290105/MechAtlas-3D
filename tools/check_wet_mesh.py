@@ -9,7 +9,7 @@ from collections import defaultdict
 root=Path(__file__).resolve().parents[1]
 samples=json.loads(Path(sys.argv[sys.argv.index('--')+1]).read_text())
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath=str(root/'public/models/centrifugal-pump-v4.glb'))
+bpy.ops.import_scene.gltf(filepath=str(root/'public/models/centrifugal-pump-v5.glb'))
 ids=tuple(o.name.removeprefix('part_') for o in bpy.data.objects if o.name.startswith('part_') and o.type=='EMPTY')
 assert len(ids)==12, ids
 trees=[]

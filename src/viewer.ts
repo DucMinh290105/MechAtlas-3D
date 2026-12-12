@@ -176,7 +176,7 @@ export class ModelViewer {
    this.parts.set(part.id,{def:part,pivot,position:pivot.position.clone(),quaternion:pivot.quaternion.clone(),materials:[]});
   }
   this.isLibraryPump = this.parts.has('part_impeller') && this.parts.has('part_shaft') && this.parts.has(CASING);
-  const wetV2 = this.isLibraryPump && /^\/models\/centrifugal-pump-v[2-4]\.glb$/.test(url);
+  const wetV2 = this.isLibraryPump && /^\/models\/centrifugal-pump-v[2-5]\.glb$/.test(url);
   if(this.isLibraryPump) {
    // The v1 export sweeps its blades forward relative to this CCW volute.
    // Reflect the impeller about its local XZ plane so the blades trail the rotor.

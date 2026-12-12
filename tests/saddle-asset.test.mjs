@@ -8,11 +8,12 @@ const glb=async version=>{
  assert.equal(file.toString('ascii',0,4),'glTF');
  return JSON.parse(file.toString('utf8',20,20+file.readUInt32LE(12)));
 };
-test('saddle uses existing learning IDs, not new parts, and retains the v3 water contract',async()=>{
- const [v3,v4,oldAsset,newAsset]=await Promise.all([json('pump-contract-v3.json'),json('pump-contract-v4.json'),glb(3),glb(4)]);
- assert.deepEqual(v4.partIds,v3.partIds);
- assert.deepEqual(v4.rotationAxis,v3.rotationAxis);
- assert.deepEqual(v4.flowPath,v3.flowPath);
+test('removing the square posts keeps the saddle, part IDs and water contract',async()=>{
+ const [v4,v5,oldAsset,newAsset]=await Promise.all([json('pump-contract-v4.json'),json('pump-contract-v5.json'),glb(4),glb(5)]);
+ assert.deepEqual(v5.partIds,v4.partIds);
+ assert.deepEqual(v5.rotationAxis,v4.rotationAxis);
+ assert.deepEqual(v5.flowPath,v4.flowPath);
+ assert.deepEqual(v5.voluteSaddle,v4.voluteSaddle);
  assert.equal(v4.partIds.length,12);
  const partIds=x=>x.nodes.map(n=>n.name).filter(n=>/^part_/.test(n)).sort();
  assert.deepEqual(partIds(newAsset),partIds(oldAsset));
