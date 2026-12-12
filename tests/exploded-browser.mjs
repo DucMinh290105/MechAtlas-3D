@@ -46,19 +46,24 @@ try{
   else {await p.mouse.move(bar.x+7,bar.y+bar.height/2);await p.mouse.down();await p.mouse.move(bar.x+bar.width*.27,bar.y+bar.height/2,{steps:8});await p.mouse.up();}
   await p.waitForFunction(()=>window.__viewer.state.explodedAmount>100);
   await set(50);const half=await snapshot();assert.equal(count(half),2);
-  assert.deepEqual(half.part_suction_inlet,half.part_discharge_outlet,'cluster moves as a unit');
-  await set(100);const first=await snapshot();assert.equal(count(first),2);
-  const length=v=>Math.hypot(...v);
-  assert.ok(Math.abs(length(half.part_suction_inlet)-length(first.part_suction_inlet)/2)<1e-8);
-  await set(150);const second=await snapshot();assert.equal(count(second),2);
-  assert.deepEqual(second.part_suction_inlet,first.part_suction_inlet,'suction inlet holds its place as cluster anchor');
-  assert.notDeepEqual(second.part_discharge_outlet,first.part_discharge_outlet);
-  await set(200);const completePair=await snapshot();
-  assert.ok(second.part_discharge_outlet.every((f,i)=>Math.abs(f-(first.part_discharge_outlet[i]+completePair.part_discharge_outlet[i])/2)<1e-8));
-  for(const [amount,n] of [[200,2],[400,4],[600,6],[800,8],[1100,11]]){
+  assert.ok(half.part_suction_inlet[2]>0 && half.part_discharge_outlet[1]>0,'ports follow their respective pipe axes');
+  await set(100);const ports=await snapshot();assert.equal(count(ports),2);
+  assert.ok(half.part_suction_inlet.every((n,i)=>Math.abs(n-ports.part_suction_inlet[i]/2)<1e-8));
+  await set(150);const wetHalf=await snapshot();assert.equal(count(wetHalf),5);
+  assert.deepEqual(wetHalf.part_impeller,wetHalf.part_wear_ring,'wet end moves together');
+  assert.deepEqual(wetHalf.part_impeller,wetHalf.part_casing_cover,'whole wet end moves together');
+  await set(200);const wetGroup=await snapshot();
+  await set(250);const splitting=await snapshot();
+  assert.deepEqual(splitting.part_impeller,wetGroup.part_impeller,'impeller is the wet-end anchor');
+  assert.notDeepEqual(splitting.part_wear_ring,wetGroup.part_wear_ring);
+  for(const [amount,n] of [[100,2],[400,5],[600,7],[900,10],[1000,11]]){
    await set(amount);const pos=await snapshot();
-   assert.equal(count(pos),n);
-   assert.deepEqual(pos.part_volute_casing,[0,0,0]);
+   assert.equal(count(pos),n);assert.deepEqual(pos.part_volute_casing,[0,0,0]);
+   for(const [id,[x,y,z]] of Object.entries(pos)){
+    assert.ok(Math.abs(x)<1e-8,id);
+    if(id==='part_discharge_outlet'||id==='part_mounting_foot')assert.ok(Math.abs(z)<1e-8,id);
+    else assert.ok(Math.abs(y)<1e-8,id);
+   }
   }
   const finalPositions=await snapshot();
   const readCameraAngle=()=>p.evaluate(()=>window.__viewer.explodedView.camera.quaternion.toArray());
@@ -82,8 +87,8 @@ try{
   assert.deepEqual(await snapshot(),finalPositions);
   // Moving the slider while orbited must keep the user's current orbit.
   await p.waitForTimeout(350);
-  await set(1050);assert.notDeepEqual(await readCameraAngle(),defaultAngle);
-  await set(1100);
+  await set(950);assert.notDeepEqual(await readCameraAngle(),defaultAngle);
+  await set(1000);
   await view.click();await p.getByRole('button',{name:'Reset angle',exact:true}).click();
   await p.waitForFunction(q=>{
    const active=window.__viewer.explodedView.camera.quaternion.toArray();
@@ -151,7 +156,7 @@ try{
   assert.equal(await viewer.getAttribute('data-flow'),'false');
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(errors,[]);
-  console.log(label+': cluster first, individual second, central volute fixed, reverse exact; drag to orbit and reset; 12 parts disjoint and selectable; reassemble restores Run and X-ray.');
+  console.log(label+': axial front/rear, branch and foot exceptions, anchored clusters and reverse exact; drag to orbit and reset; 12 parts disjoint and selectable; reassemble restores Run and X-ray.');
   await p.close();
  }
 }finally{await browser?.close();dev.kill();}

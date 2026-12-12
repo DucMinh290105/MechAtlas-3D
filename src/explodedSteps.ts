@@ -1,22 +1,23 @@
 export const EXPLODED_CENTER='part_volute_casing';
 export const explodedSteps = [
- {title:'Inlet and outlet',description:'Find where water enters along the shaft axis and leaves through the outlet.',
-  ids:['part_suction_inlet','part_discharge_outlet'],anchor:'part_suction_inlet',direction:123,portraitDirection:109,branches:[98]},
- {title:'Open the casing',description:'The cover closes the chamber. The wear ring limits leakage near the impeller eye.',
-  ids:['part_casing_cover','part_wear_ring'],anchor:'part_casing_cover',direction:177,portraitDirection:164,branches:[213]},
- {title:'Impeller and seal',description:'The impeller transfers energy to the water. The seal limits leakage around the shaft.',
-  ids:['part_impeller','part_mechanical_seal'],anchor:'part_impeller',direction:227,portraitDirection:236,branches:[226]},
- {title:'Drive train',description:'The coupling carries torque into the shaft, which turns the impeller.',
-  ids:['part_shaft','part_shaft_coupling'],anchor:'part_shaft',direction:31,portraitDirection:55,branches:[36]},
- {title:'Housing and supports',description:'The bearings support the shaft; the foot anchors the pump. The volute casing stays at the centre as a reference.',
-  ids:['part_bearing_housing','part_bearing','part_mounting_foot'],anchor:'part_bearing_housing',direction:320,portraitDirection:302,branches:[4,270]},
+ {title:'Inlet and outlet',description:'The inlet slides out along the shaft. The discharge outlet lifts in its own pipe direction.',
+  ids:['part_suction_inlet','part_discharge_outlet'],anchor:'part_suction_inlet',split:false},
+ {title:'Wet end',description:'The cover, wear ring and impeller pull out along the shaft axis. The impeller is this group’s reference.',
+  ids:['part_impeller','part_wear_ring','part_casing_cover'],anchor:'part_impeller',split:true},
+ {title:'Shaft and seal',description:'The shaft and mechanical seal move toward the drive side, then the seal separates from the shaft.',
+  ids:['part_shaft','part_mechanical_seal'],anchor:'part_shaft',split:true},
+ {title:'Coupling and bearings',description:'The coupling, bearings and housing slide out on the same axis. The bearing housing stays as this group’s reference.',
+  ids:['part_bearing_housing','part_bearing','part_shaft_coupling'],anchor:'part_bearing_housing',split:true},
+ {title:'Mounting foot',description:'The foot moves down, away from the housing. The volute casing stays in the centre.',
+  ids:['part_mounting_foot'],anchor:'part_mounting_foot',split:false},
 ] as const;
+
 export const explodableIds:readonly string[]=[EXPLODED_CENTER,...explodedSteps.flatMap(s=>[...s.ids])];
 export const UNITS_PER_PHASE=100;
 export type ExplodedPhase={groupIndex:number;kind:'group'|'part';id?:string};
 export const explodedPhases:readonly ExplodedPhase[]=explodedSteps.flatMap((s,groupIndex)=>[
  {groupIndex,kind:'group'} as const,
- ...s.ids.filter(id=>id!==s.anchor).map(id=>({groupIndex,kind:'part' as const,id})),
+ ...(s.split?s.ids.filter(id=>id!==s.anchor).map(id=>({groupIndex,kind:'part' as const,id})):[]),
 ]);
 export const EXPLODED_SLIDER_MAX=explodedPhases.length*UNITS_PER_PHASE;
 export function phaseProgress(amount:number,index:number) {
