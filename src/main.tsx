@@ -3,10 +3,10 @@ import { createRoot } from 'react-dom/client';
 import { loadCatalog, parseContract, type Catalog, type Machine, type Part } from './catalog';
 import type { ModelViewer, SceneState } from './viewer';
 import { Icon } from './Icons';
-import { explodedSteps, supportsGuidedExploded } from './explodedSteps';
+import { EXPLODED_SLIDER_MAX, UNITS_PER_PHASE, explodedSteps, currentExplodedPhase, supportsGuidedExploded } from './explodedSteps';
 import './style.css';
 
-const initial:SceneState = {selected:null,ghost:false,running:false,explode:0,assemblyStep:null,explodedStep:null};
+const initial:SceneState = {selected:null,ghost:false,running:false,explode:0,assemblyStep:null,explodedAmount:null};
 const emptyParts:Part[] = [];
 
 function Viewer({machine,parts,state,onSelect,onReady,viewerRef}:{
@@ -54,10 +54,10 @@ function Viewer({machine,parts,state,onSelect,onReady,viewerRef}:{
    scene?.destroy();
   };
  },[machine,parts,onReady,onSelect,viewerRef,revision]);
- return <div className="viewer" ref={surface} data-viewer={phase} data-exploded-step={state.explodedStep == null ? 'off' : state.explodedStep+1} data-xray={String(state.ghost && state.explodedStep == null)} data-flow={String(phase==='ready' && state.running && state.explode <= .001 && state.assemblyStep === null && state.explodedStep == null)} aria-label="Interactive 3D model">
+ return <div className="viewer" ref={surface} data-viewer={phase} data-exploded-amount={state.explodedAmount ?? 'off'} data-xray={String(state.ghost && state.explodedAmount == null)} data-flow={String(phase==='ready' && state.running && state.explode <= .001 && state.assemblyStep === null && state.explodedAmount == null)} aria-label="Interactive 3D model">
   {phase==='loading'&&<div className="stage-message" role="status">Loading 3D model…</div>}
   {phase==='failed'&&<div className="stage-message" role="status"><b>3D view unavailable</b><span>You can still explore the component list.</span><button className="outline" onClick={()=>setRevision(n=>n+1)}>Try again</button></div>}
-  {phase==='ready'&&!state.ghost&&state.explodedStep==null&&<p className="viewer-hint"><Icon name="inside"/><span><b>View</b> / Show inside</span></p>}
+  {phase==='ready'&&!state.ghost&&state.explodedAmount==null&&<p className="viewer-hint"><Icon name="inside"/><span><b>View</b> / Show inside</span></p>}
  </div>;
 }
 
@@ -93,10 +93,14 @@ function App(){
  const machines=useMemo(()=>catalog?.machines.filter(m=>m.status==='active') ?? [],[catalog]);
  const machine=machines.find(m=>m.id===machineId);
  const parts=useMemo(()=>catalog?.parts.filter(p=>p.machineId===machineId)??emptyParts,[catalog,machineId]);
- const stepIndex=state.explodedStep??null;
- const step=stepIndex!==null ? explodedSteps[stepIndex] : null;
- const guideHeading=useRef<HTMLHeadingElement>(null);
- useEffect(()=>{if(stepIndex===0)guideHeading.current?.focus({preventScroll:true});},[stepIndex]);
+ const sliderValue=state.explodedAmount??null;
+ const guiding=sliderValue!==null;
+ const phase=guiding ? currentExplodedPhase(sliderValue) : null;
+ const step=phase ? explodedSteps[phase.groupIndex] : null;
+ const movingName=phase?.kind==='part' ? parts.find(p=>p.id===phase.id)?.name : step?.title;
+ const scrubHint=sliderValue===0 ? 'Pull a group away, then spread its parts.' : sliderValue===EXPLODED_SLIDER_MAX ? 'All 12 parts visible. The volute casing stays in the centre.' : phase?.kind==='part' ? `Separate: ${movingName}` : `Pull out: ${movingName}`;
+ const sliderRef=useRef<HTMLInputElement>(null);
+ useEffect(()=>{if(guiding)sliderRef.current?.focus({preventScroll:true});},[guiding]);
  const supportsGuided=!!machine && supportsGuidedExploded(machine.modelUrl,parts.map(p=>p.id));
  const part=parts.find(p=>p.id===state.selected);
  const groups=useMemo(()=>[...new Set(parts.map(p=>p.group))],[parts]);
@@ -113,15 +117,14 @@ function App(){
  };
  const toggleRun=()=>{
   if(!ready)return;
-  setState(old=>old.explodedStep != null || old.explode > .001 || old.assemblyStep !== null ? old : {...old,running:!old.running});
+  setState(old=>old.explodedAmount != null || old.explode > .001 || old.assemblyStep !== null ? old : {...old,running:!old.running});
  };
- const goToExploded=(index:number) => {
-  const next=Math.min(explodedSteps.length-1,Math.max(0,index));
-  setState(old=>({...old,selected:null,running:false,explode:0,assemblyStep:null,explodedStep:next}));
+ const openExploded=() => {
+  setState(old=>({...old,selected:null,running:false,explode:0,assemblyStep:null,explodedAmount:0}));
   setViewOpen(false);setPartsOpen(false);
  };
  const leaveExploded=()=>{
-  setState(old=>({...old,selected:null,explodedStep:null}));
+  setState(old=>({...old,selected:null,explodedAmount:null}));
   requestAnimationFrame(()=>viewButton.current?.focus());
  };
  const reset=()=>{
@@ -159,7 +162,7 @@ function App(){
   return ()=>{document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',outside)};
  },[partsOpen,viewOpen]);
 
- return <div className="app" data-catalog-source={catalogSource} data-guided={stepIndex!==null}>
+ return <div className="app" data-catalog-source={catalogSource} data-guided={guiding}>
   <a className="skip" href="#part-info">Skip to component details</a>
   <header className="brand"><div className="wordmark"><span className="atlas-mark"><Icon name="pump"/></span><h1>MechAtlas <span>3D</span></h1></div><span className="edition">ENGINEERING LAB</span></header>
   {!machine ? <main className="catalog-status" aria-live="polite">{catalogError?<><strong>Model catalog unavailable</strong><button className="outline" onClick={()=>{setCatalogError(false);setCatalogRevision(n=>n+1)}}>Try again</button></>: 'Loading model catalog…'}</main> : <>
@@ -176,13 +179,16 @@ function App(){
    <aside className="inspector" id="part-info" aria-label="Component details">
     <div className="index-label"><span><Icon name="parts"/> COMPONENTS</span><span>{String(parts.length).padStart(2,'0')}</span></div>
     {step&&<section className="exploded-guide" aria-label="Exploded view steps">
-     <div className="guide-kicker"><Icon name="explode"/><span>EXPLODED VIEW</span><span className="step-count">{stepIndex!+1} / {explodedSteps.length}</span></div>
-     <h2 ref={guideHeading} tabIndex={-1} aria-live="polite">{step.title}</h2>
-     <p>{step.description}</p>
+     <div className="guide-kicker"><Icon name="explode"/><span>EXPLODED VIEW</span><span className="step-count">{phase!.groupIndex+1} / {explodedSteps.length}</span></div>
+     <h2 aria-live="polite">{step.title}</h2>
+     <p>{step.description}</p><p className="scrub-hint">{scrubHint}</p>
      <div className="guide-parts">{step.ids.map(id=><button key={id} className="bare" aria-pressed={state.selected===id} onClick={()=>pick(id)}>{parts.find(p=>p.id===id)?.name??id}</button>)}</div>
-     <div className="guide-controls">
-      <button className="outline" disabled={stepIndex===0} onClick={()=>goToExploded(stepIndex!-1)}>Back</button>
-      <button className="primary" disabled={stepIndex===explodedSteps.length-1} onClick={()=>goToExploded(stepIndex!+1)}>Next</button>
+     <div className="guide-controls guide-slider">
+      <label htmlFor="explode-progress">Explode parts</label>
+      <input ref={sliderRef} id="explode-progress" type="range" min={0} max={EXPLODED_SLIDER_MAX} step={1} value={sliderValue!}
+       aria-valuetext={sliderValue===0 || sliderValue===EXPLODED_SLIDER_MAX ? scrubHint : `${scrubHint}, ${((sliderValue!-1)%UNITS_PER_PHASE)+1}%`}
+       onChange={e=>{const amount=e.currentTarget.valueAsNumber;setState(old=>({...old,explodedAmount:amount}));}}/>
+      <div className="slider-labels"><span>Assembled</span><span>All parts</span></div>
       <button className="bare guide-exit" onClick={leaveExploded}>Reassemble</button>
      </div>
     </section>}
@@ -202,26 +208,26 @@ function App(){
    </aside>
   </main>
   <footer className="toolbar" aria-label="Model controls">
-   <button className="primary" onClick={toggleRun} disabled={!ready || state.explode > .001 || state.assemblyStep !== null || stepIndex!==null}><Icon name={state.running?'pause':'run'}/>{state.running?'Pause':'Run'}</button>
+   <button className="primary" onClick={toggleRun} disabled={!ready || state.explode > .001 || state.assemblyStep !== null || guiding}><Icon name={state.running?'pause':'run'}/>{state.running?'Pause':'Run'}</button>
    <div className="view-wrap">
     <button className="outline" ref={viewButton} disabled={!ready} aria-expanded={viewOpen} aria-controls="view-panel" onClick={()=>{setViewOpen(!viewOpen);setPartsOpen(false)}}><Icon name="view"/> View <Icon name="down" className="view-chevron"/></button>
     {viewOpen&&<div ref={viewPanel} className="view-panel" id="view-panel">
-     {stepIndex===null&&<button className="bare inside-toggle" aria-pressed={state.ghost} onClick={()=>setState(old=>({...old,ghost:!old.ghost}))}>
+     {!guiding&&<button className="bare inside-toggle" aria-pressed={state.ghost} onClick={()=>setState(old=>({...old,ghost:!old.ghost}))}>
       <span className="action-label"><Icon name="inside"/> Show inside</span><span className="inside-toggle-track" aria-hidden="true"><span/></span>
      </button>}
-     {stepIndex!==null ? <button className="bare view-action" onClick={()=>{leaveExploded();setViewOpen(false)}}><Icon name="assembly"/> Assembled view</button> : state.assemblyStep!==null ? <div className="assembly">
+     {guiding ? <button className="bare view-action" onClick={()=>{leaveExploded();setViewOpen(false)}}><Icon name="assembly"/> Assembled view</button> : state.assemblyStep!==null ? <div className="assembly">
       <p role="status"><strong><Icon name="assembly"/> Assembly</strong> · {assemblyStepIdx} of {order.length}</p>
       <p>{order[assemblyStepIdx] ? `Next: ${order[assemblyStepIdx].name}` : ''}</p>
       <div className="assembly-buttons"><button className="outline" disabled={assemblyStepIdx===0} onClick={()=>assembly(assemblyStepIdx-1)}>Back</button><button className="primary" onClick={()=>assembly(assemblyStepIdx+1)}>{assemblyStepIdx===order.length-1?'Finish':'Next'}</button></div>
       <button className="bare" onClick={()=>setState(old=>({...old,assemblyStep:null}))}>Exit assembly</button>
      </div> : <>
-      {supportsGuided ? <button className="bare view-action" onClick={()=>goToExploded(0)}><Icon name="explode"/> Exploded view</button> : <label className="explode" htmlFor="explode"><span className="action-label"><Icon name="explode"/> Explode</span><input id="explode" type="range" min="0" max="100" value={Math.round(state.explode*100)} onChange={e=>setState(old=>({...old,running:false,explode:Number(e.target.value)/100}))}/></label>}
+      {supportsGuided ? <button className="bare view-action" onClick={openExploded}><Icon name="explode"/> Exploded view</button> : <label className="explode" htmlFor="explode"><span className="action-label"><Icon name="explode"/> Explode</span><input id="explode" type="range" min="0" max="100" value={Math.round(state.explode*100)} onChange={e=>setState(old=>({...old,running:false,explode:Number(e.target.value)/100}))}/></label>}
       <button className="bare view-action" disabled={!order.length} onClick={()=>assembly(0)}><Icon name="assembly"/> Assembly</button>
      </>}
-     <button className="bare view-action" onClick={reset}><Icon name="reset"/> Reset View</button>
+     <button className="bare view-action" onClick={guiding?()=>{viewerRef.current?.resetExplodedAngle();setViewOpen(false);viewButton.current?.focus()}:reset}><Icon name="reset"/> {guiding?'Reset angle':'Reset View'}</button>
     </div>}
    </div>
-   {stepIndex===null&&<span className="gesture-hint"><span><Icon name="rotate"/> Drag to rotate</span><span><Icon name="zoom"/> Zoom to inspect</span></span>}
+   <span className="gesture-hint"><span><Icon name="rotate"/> Drag to rotate</span><span><Icon name="zoom"/> Zoom to inspect</span></span>
   </footer>
   </>}
  </div>;

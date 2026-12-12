@@ -5,8 +5,8 @@ import type { ModelContract, Part } from './catalog';
 
 import { buildFlow } from './flow';
 import { ROTOR_RATE } from './wetPath';
-import { ExplodedView } from './explodedView';
-import { supportsGuidedExploded } from './explodedSteps';
+import { ExplodedView, type ExplodedOffset } from './explodedView';
+import { phaseProgress, supportsGuidedExploded } from './explodedSteps';
 
 const PUMP_ROTOR_IDS = new Set(['part_impeller','part_shaft','part_shaft_coupling']);
 const CASING = 'part_volute_casing';
@@ -36,8 +36,8 @@ function addWitnessMark(part:THREE.Object3D,radius:number,start:number,end:numbe
  part.add(mark);
 }
 
-export type SceneState = { selected: string | null; ghost: boolean; running: boolean; explode: number; assemblyStep: number | null; explodedStep?: number | null };
-export const isAssembled = (state:SceneState) => state.explode <= .001 && state.assemblyStep === null && state.explodedStep == null;
+export type SceneState = { selected: string | null; ghost: boolean; running: boolean; explode: number; assemblyStep: number | null; explodedAmount?: number | null };
+export const isAssembled = (state:SceneState) => state.explode <= .001 && state.assemblyStep === null && state.explodedAmount == null;
 type PartRuntime = { def:Part; pivot:THREE.Object3D; position:THREE.Vector3; quaternion:THREE.Quaternion; visiblyAttachedTo?:string; materials:THREE.Material[] };
 type ViewerEvents = { onSelect: (partId:string) => void };
 
@@ -70,10 +70,8 @@ export class ModelViewer {
  private parts = new Map<string,PartRuntime>();
  private model?: THREE.Group;
  private explodedView?:ExplodedView;
- private explodeTargets=new Map<string,THREE.Vector3>();
- private explodeStarts=new Map<string,THREE.Vector3>();
- private explodeMoves=new Map<string,THREE.Vector3>();
- private explodeProgress=1;
+ private explodedOrbit?:OrbitControls;
+ private explodeTargets=new Map<string,ExplodedOffset>();
  private flow?: ReturnType<typeof buildFlow>;
  private rotationAxis = new THREE.Vector3(0,0,1);
  private rotationAngle = 0;
@@ -143,7 +141,7 @@ export class ModelViewer {
   this.camera.aspect = bounds.width / bounds.height;
   this.camera.updateProjectionMatrix();
   this.renderer.setSize(bounds.width,bounds.height,false);
-  if(this.state.explodedStep!=null)this.reflowExploded();
+  if(this.state.explodedAmount!=null)this.reflowExploded();
   this.invalidate();
  };
 
@@ -215,7 +213,16 @@ export class ModelViewer {
   this.scene.add(root);
   if(supportsGuidedExploded(url,[...this.parts.keys()])){
    this.explodedView=new ExplodedView(new Map([...this.parts].map(([id,part])=>[id,part.pivot])));
-   if(this.state.explodedStep!=null)this.reflowExploded();
+   const controls=new OrbitControls(this.explodedView.camera,this.renderer.domElement);
+   controls.enabled=this.state.explodedAmount!=null;
+   controls.enablePan=false;
+   controls.enableDamping=!this.prefersReduced;
+   controls.dampingFactor=.12;
+   controls.minZoom=.7;controls.maxZoom=2.5;
+   controls.maxPolarAngle=Math.PI*.88;
+   controls.addEventListener('change',this.invalidate);
+   this.explodedOrbit=controls;
+   if(this.state.explodedAmount!=null)this.reflowExploded();
   }
   this.flow = buildFlow(contract.flowPath,this.isLibraryPump,wetV2);
   if(this.flow) this.scene.add(this.flow.visuals);
@@ -224,25 +231,34 @@ export class ModelViewer {
  }
 
  private reflowExploded() {
-  const step=this.state.explodedStep;
+  const step=this.state.explodedAmount;
   if(step==null || !this.explodedView)return;
-  this.explodeStarts=new Map(this.explodeMoves);
-  this.explodeTargets=this.explodedView.layout(step,this.camera.aspect);
-  this.explodeProgress=this.prefersReduced ? 1 : 0;
+  this.explodeTargets=this.explodedView.layout(this.camera.aspect);
+  this.resetExplodedAngle();
+ }
+
+ resetExplodedAngle() {
+  if(!this.explodedView||!this.explodedOrbit)return;
+  // Stop any remaining momentum so the default inspection angle is reproducible.
+  const damping=this.explodedOrbit.enableDamping;
+  this.explodedOrbit.enableDamping=false;
+  this.explodedOrbit.update();
+  this.explodedView.resetAngle();
+  this.explodedOrbit.target.copy(this.explodedView.target);
+  this.explodedOrbit.update();
+  this.explodedOrbit.enableDamping=damping;
   this.invalidate();
  }
 
  setState(state:SceneState) {
-  const stepChanged=(state.explodedStep??null)!==(this.state.explodedStep??null);
-  const materialChange = stepChanged || state.selected !== this.state.selected || state.ghost !== this.state.ghost;
+  const modeChanged=(state.explodedAmount==null)!==(this.state.explodedAmount==null);
+  const materialChange = modeChanged || state.selected !== this.state.selected || state.ghost !== this.state.ghost;
   this.state = state;
-  if(stepChanged){
-   this.orbit.enabled=state.explodedStep==null;
-   if(state.explodedStep!=null)this.reflowExploded();
-   else {
-    this.explodeStarts.clear();this.explodeMoves.clear();this.explodeTargets.clear();
-    this.explodeProgress=1;
-   }
+  if(modeChanged){
+   this.orbit.enabled=state.explodedAmount==null;
+   if(this.explodedOrbit)this.explodedOrbit.enabled=state.explodedAmount!=null;
+   if(state.explodedAmount!=null)this.reflowExploded();
+   else this.explodeTargets.clear();
   }
   if(materialChange) this.syncMaterialState();
   this.invalidate();
@@ -250,7 +266,7 @@ export class ModelViewer {
 
  private syncMaterialState() {
   for (const [id,part] of this.parts)
-   for (const material of part.materials) selectedMaterial(material,id===this.state.selected,this.state.ghost && this.state.explodedStep==null && ghostIds.has(id));
+   for (const material of part.materials) selectedMaterial(material,id===this.state.selected,this.state.ghost && this.state.explodedAmount==null && ghostIds.has(id));
  }
 
  private partFromObject(node:THREE.Object3D) {
@@ -276,16 +292,21 @@ export class ModelViewer {
   this.touchOrigin = undefined;
   if (!this.model || !origin || origin.id !== event.pointerId || Math.hypot(event.clientX-origin.x,event.clientY-origin.y) > 7) return;
   const bounds = this.renderer.domElement.getBoundingClientRect();
-  this.pointer.set((event.clientX-bounds.left)/bounds.width*2-1,1-(event.clientY-bounds.top)/bounds.height*2);
-  this.raycaster.setFromCamera(this.pointer,this.state.explodedStep!=null && this.explodedView ? this.explodedView.camera : this.camera);
+  const guided=this.state.explodedAmount!=null && this.explodedView;
+  const camera=guided ? guided.camera : this.camera;
+  const offsets=guided ? [[0,0],[3,0],[-3,0],[0,3],[0,-3],[4,4],[-4,4],[4,-4],[-4,-4]] : [[0,0]];
   let ghostHit:string|null=null;
-  for (const hit of this.raycaster.intersectObject(this.model,true)) {
-   const id = this.partFromObject(hit.object);
-   if(!id) continue;
-   if(this.state.ghost && this.state.explodedStep==null && ghostIds.has(id)){ghostHit ??= id;continue}
-   this.events.onSelect(id);return;
+  for(const [x,y] of offsets){
+   this.pointer.set((event.clientX+x-bounds.left)/bounds.width*2-1,1-(event.clientY+y-bounds.top)/bounds.height*2);
+   this.raycaster.setFromCamera(this.pointer,camera);
+   for (const hit of this.raycaster.intersectObject(this.model,true)) {
+    const id=this.partFromObject(hit.object);
+    if(!id)continue;
+    if(this.state.ghost && !guided && ghostIds.has(id)){ghostHit ??= id;continue}
+    this.events.onSelect(id);return;
+   }
   }
-  if(ghostHit) this.events.onSelect(ghostHit);
+  if(ghostHit)this.events.onSelect(ghostHit);
  };
 
  private frame = (time:number) => {
@@ -294,7 +315,8 @@ export class ModelViewer {
   const span = this.previousTime ? Math.min((time-this.previousTime)/1000,.15) : 0;
   this.previousTime = time;
   if(!this.documentVisible) return;
-  this.orbit.update(span);
+  if(this.state.explodedAmount!=null && this.explodedOrbit)this.explodedOrbit.update(span);
+  else this.orbit.update(span);
   const pumping=this.state.running && isAssembled(this.state);
   if(pumping && this.model){
    // Explicit Run must still move the rotor with reduced motion; keep it slow and readable.
@@ -303,24 +325,22 @@ export class ModelViewer {
    this.flowTime += motionTime;
    this.dirty = true;
   }
-  const guided=this.state.explodedStep!=null && this.explodedView;
-  if(guided && this.explodeProgress<1){
-   this.explodeProgress=Math.min(1,this.explodeProgress+span/.26);
-   this.dirty=true;
-  }
+  const guided=this.state.explodedAmount!=null && this.explodedView;
   if(!this.dirty) return;
-  const progress=this.explodeProgress*this.explodeProgress*(3-2*this.explodeProgress);
   const state = this.state;
   const fractionFor = (part:PartRuntime) => part.def.detachable ? (state.assemblyStep === null ? state.explode : (part.def.assemblyOrder ?? 0) <= state.assemblyStep ? 0 : 1) : 0;
   const partOffset = this.partOffset;
   for(const part of this.parts.values()){
    const attachedTo = part.visiblyAttachedTo ? this.parts.get(part.visiblyAttachedTo) : undefined;
    if(guided){
-    const from=this.explodeStarts.get(part.def.id), to=this.explodeTargets.get(part.def.id);
+    const to=this.explodeTargets.get(part.def.id);
     partOffset.set(0,0,0);
-    if(from)partOffset.addScaledVector(from,1-progress);
-    if(to)partOffset.addScaledVector(to,progress);
-    this.explodeMoves.set(part.def.id,partOffset.clone());
+    if(to) {
+     const amount=state.explodedAmount!;
+     partOffset.addScaledVector(to.group,phaseProgress(amount,to.groupPhase));
+     if(to.member && to.memberPhase!==undefined)
+      partOffset.addScaledVector(to.member,phaseProgress(amount,to.memberPhase));
+    }
    }else{
     partOffset.fromArray(part.def.explode).multiplyScalar(fractionFor(part));
     if(attachedTo && !part.def.detachable) partOffset.addScaledVector(this.attachedOffset.fromArray(attachedTo.def.explode),fractionFor(attachedTo));
@@ -344,6 +364,8 @@ export class ModelViewer {
   this.observer.disconnect();
   cancelAnimationFrame(this.animationId);
   this.orbit.dispose();
+  this.explodedOrbit?.removeEventListener('change',this.invalidate);
+  this.explodedOrbit?.dispose();
   disposeObject(this.scene);
   this.renderer.dispose();
   this.renderer.forceContextLoss();

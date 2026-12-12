@@ -167,8 +167,14 @@ select:hover{border-color:#63522b}
  .guide-controls button{min-height:38px}
 }
 
-.app[data-guided=true] .model-canvas{cursor:pointer}
 @media(max-width:680px){
  .app[data-guided=true] .lab{grid-template-rows:auto auto}
  .app[data-guided=true] .viewer{height:clamp(320px,49dvh,510px)}
 }
+.guide-slider{display:grid;grid-template-columns:1fr;gap:4px}
+.guide-slider label{font-weight:700;font-size:.78rem;color:#fffdf3}
+.guide-slider input{display:block;box-sizing:border-box;width:100%;height:38px;margin:0;accent-color:var(--amber-light);cursor:ew-resize;touch-action:pan-y}
+.slider-labels{display:flex;justify-content:space-between;color:#ddd6c3;font-size:.68rem}
+.guide-slider .guide-exit{justify-self:start;padding-inline:0}
+
+.exploded-guide .scrub-hint{color:var(--amber-light);font-size:.75rem}
